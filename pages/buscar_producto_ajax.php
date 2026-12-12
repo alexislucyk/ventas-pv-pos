@@ -89,9 +89,11 @@ try {
     echo json_encode($productos);
 
 } catch (Exception $e) {
-    error_log("Error en la búsqueda AJAX: " . $e->getMessage());
+    error_log("Error en la búsqueda AJAX: " . $e->getMessage() .
+        " | q: " . var_export($busqueda ?? '', true) .
+        " | empresa_id: " . var_export($empresa_id ?? null, true));
     http_response_code(500);
-    echo json_encode(["error" => "Error interno al buscar productos."]); 
+    echo json_encode(["error" => "Error interno al buscar productos.", "detalle" => $e->getMessage()]); 
 }
 
 ?>

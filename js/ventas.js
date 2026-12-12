@@ -210,8 +210,18 @@ document.addEventListener('DOMContentLoaded', function() {
             debounceTimer = setTimeout(() => {
                 const seq = ++busquedaSeq;
                 fetch(APP_BASE + 'pages/buscar_producto_ajax.php?q=' + encodeURIComponent(q))
-                .then(res => res.json())
+                .then(res => {
+                    if (!res.ok) {
+                        return res.json().then(errData => {
+                            throw new Error(errData.error || errData.detalle || 'Error HTTP ' + res.status);
+                        });
+                    }
+                    return res.json();
+                })
                 .then(data => {
+                    if (!Array.isArray(data)) {
+                        throw new Error(data.error || data.detalle || 'Respuesta inválida del servidor');
+                    }
                     if (seq !== busquedaSeq) return; // Llegó una búsqueda más nueva: descartamos esta
                     resultadosProd.innerHTML = '';
                     productosSugeridos = [];
@@ -271,7 +281,10 @@ document.addEventListener('DOMContentLoaded', function() {
                         resaltarResultadosVentas();
                     }
                 })
-                .catch(err => console.error("Error en Fetch Productos:", err));
+                .catch(err => {
+                    console.error("Error en Fetch Productos:", err);
+                    resultadosProd.innerHTML = '<div style="color:#e74c3c;padding:8px;font-size:0.9em;">' + esc(err.message || err) + '</div>';
+                });
             }, 150);
         });
 
