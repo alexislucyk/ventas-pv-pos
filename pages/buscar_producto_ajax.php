@@ -20,27 +20,21 @@ $busqueda = trim($_GET['q']);
 $param_busqueda = '%' . $busqueda . '%';
 
 try {
-    // Forzar emulación de prepared statements para evitar conflicto de collation
-    // en MySQL 8: los parámetros nativos heredan collation_server (utf8mb4_0900_ai_ci)
-    // en lugar de collation_connection (utf8mb4_spanish2_ci), lo que causa
-    // "Illegal mix of collations" al comparar con columnas utf8mb4_spanish2_ci.
-    $pdo->setAttribute(PDO::ATTR_EMULATE_PREPARES, true);
-
     // 3b. MATCH EXACTO POR CÓDIGO: si existe exactamente UN producto cuyo cod_prod
     // coincide con la búsqueda (ej: escaneo de código de barras), devolvemos solo
     // ese producto. Evita que el lector cargue una lista con varios resultados.
     $es_match_exacto = false;
     $stmtExact = $pdo->prepare("SELECT COUNT(*) FROM productos p
-                                WHERE p.cod_prod = ?
+                                WHERE p.cod_prod = CAST(? AS CHAR CHARACTER SET utf8mb4 COLLATE utf8mb4_spanish2_ci)
                                 AND p.empresa_id = ?");
     $stmtExact->execute([$busqueda, $empresa_id]);
     $es_match_exacto = ((int)$stmtExact->fetchColumn() === 1);
 
     if ($es_match_exacto) {
-        $cond_cod = "p.cod_prod = ?";
+        $cond_cod = "p.cod_prod = CAST(? AS CHAR CHARACTER SET utf8mb4 COLLATE utf8mb4_spanish2_ci)";
         $params_cod = [$busqueda];
     } else {
-        $cond_cod = "(p.cod_prod LIKE ? OR p.descripcion LIKE ?)";
+        $cond_cod = "(p.cod_prod LIKE CAST(? AS CHAR CHARACTER SET utf8mb4 COLLATE utf8mb4_spanish2_ci) OR p.descripcion LIKE CAST(? AS CHAR CHARACTER SET utf8mb4 COLLATE utf8mb4_spanish2_ci))";
         $params_cod = [$param_busqueda, $param_busqueda];
     }
 
