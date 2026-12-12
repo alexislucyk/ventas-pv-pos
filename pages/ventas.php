@@ -118,7 +118,7 @@ if (!isset($pdo) || !($pdo instanceof PDO)) {
                     $sql_v = "SELECT p.p_venta, p.p_compra, p.descripcion, p.moneda, 
                                      COALESCE(s.stock_actual, 0) as stock_actual
                               FROM productos p 
-                              LEFT JOIN stocks s ON p.cod_prod COLLATE utf8mb4_unicode_ci = s.cod_prod COLLATE utf8mb4_unicode_ci 
+                              LEFT JOIN stocks s ON p.cod_prod = s.cod_prod 
                                   AND s.empresa_id = ? 
                                   AND s.sucursal_id = ?
                               WHERE p.cod_prod = ?";

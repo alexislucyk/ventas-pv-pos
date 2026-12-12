@@ -25,13 +25,13 @@ try {
     // ese producto. Evita que el lector cargue una lista con varios resultados.
     $es_match_exacto = false;
     $stmtExact = $pdo->prepare("SELECT COUNT(*) FROM productos p
-                                WHERE p.cod_prod COLLATE utf8mb4_unicode_ci = ? COLLATE utf8mb4_unicode_ci
+                                WHERE p.cod_prod = ?
                                 AND p.empresa_id = ?");
     $stmtExact->execute([$busqueda, $empresa_id]);
     $es_match_exacto = ((int)$stmtExact->fetchColumn() === 1);
 
     if ($es_match_exacto) {
-        $cond_cod = "p.cod_prod COLLATE utf8mb4_unicode_ci = ? COLLATE utf8mb4_unicode_ci";
+        $cond_cod = "p.cod_prod = ?";
         $params_cod = [$busqueda];
     } else {
         $cond_cod = "(p.cod_prod LIKE ? OR p.descripcion LIKE ?)";
@@ -45,7 +45,7 @@ try {
         // Central: sumar stock de TODAS las sucursales (sin filtrar por empresa en stocks,
         // porque pueden tener empresa_id viejo por migración)
         $sql = "SELECT p.cod_prod, p.descripcion, p.p_compra, p.p_venta, p.moneda, p.rubro, p.unidad_medida, p.es_consignacion,
-                       COALESCE((SELECT SUM(s2.stock_actual) FROM stocks s2 WHERE s2.cod_prod COLLATE utf8mb4_unicode_ci = p.cod_prod COLLATE utf8mb4_unicode_ci), 0) AS stock 
+                       COALESCE((SELECT SUM(s2.stock_actual) FROM stocks s2 WHERE s2.cod_prod = p.cod_prod), 0) AS stock 
                 FROM productos p 
                 WHERE $cond_cod
                 AND p.empresa_id = ?
@@ -57,7 +57,7 @@ try {
     } else {
         $sql = "SELECT p.cod_prod, p.descripcion, p.p_compra, p.p_venta, p.moneda, p.rubro, p.unidad_medida, p.es_consignacion, COALESCE(s.stock_actual, 0) AS stock 
                 FROM productos p 
-                LEFT JOIN stocks s ON p.cod_prod COLLATE utf8mb4_unicode_ci = s.cod_prod COLLATE utf8mb4_unicode_ci AND s.sucursal_id = ?
+                LEFT JOIN stocks s ON p.cod_prod = s.cod_prod AND s.sucursal_id = ?
                 WHERE $cond_cod
                 AND p.empresa_id = ?
                 ORDER BY p.descripcion

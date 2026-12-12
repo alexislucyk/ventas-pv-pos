@@ -26,10 +26,10 @@ try {
     $sql = "SELECT p.cod_prod, p.descripcion, p.p_compra, p.p_venta, p.moneda, p.unidad_medida,
                    COALESCE(s.stock_actual, 0) AS stock
             FROM productos p
-            LEFT JOIN stocks s ON p.cod_prod COLLATE utf8mb4_unicode_ci = s.cod_prod COLLATE utf8mb4_unicode_ci
+            LEFT JOIN stocks s ON p.cod_prod = s.cod_prod
                                 AND s.empresa_id = ?
                                 AND s.sucursal_id = ?
-            WHERE p.cod_prod COLLATE utf8mb4_unicode_ci = ? COLLATE utf8mb4_unicode_ci
+            WHERE p.cod_prod = ?
               AND p.empresa_id = ?";
 
     $stmt = $pdo->prepare($sql);
