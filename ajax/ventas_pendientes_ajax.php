@@ -84,8 +84,10 @@ if (empty($ventas_pendientes)) {
                 $nDocJs = htmlspecialchars($venta['n_documento'], ENT_QUOTES);
                 $idVentaJs = htmlspecialchars($venta['id_venta'], ENT_QUOTES);
                 ?>
-                <button type="button" class="btn btn-success" onclick="reanudarVenta('<?php echo $nDocJs; ?>')" data-venta-id="<?php echo $idVentaJs; ?>">Reanudar</button>
-                <button type="button" class="btn btn-danger" onclick="eliminarVentaPendiente('<?php echo $nDocJs; ?>')" data-venta-id="<?php echo $idVentaJs; ?>" style="margin-left:5px;"><i class="fas fa-trash"></i> Eliminar</button>
+                <div style="display: inline-flex; gap: 5px; align-items: center;">
+                    <button type="button" class="btn btn-success" onclick="reanudarVenta('<?php echo $nDocJs; ?>')" data-venta-id="<?php echo $idVentaJs; ?>">Reanudar</button>
+                    <button type="button" class="btn btn-danger" onclick="eliminarVentaPendiente('<?php echo $nDocJs; ?>')" data-venta-id="<?php echo $idVentaJs; ?>" style="display: inline-flex; align-items: center; gap: 4px;"><i class="fas fa-trash"></i> Eliminar</button>
+                </div>
             </td>
         </tr>
         <?php endforeach; ?>
