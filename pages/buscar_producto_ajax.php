@@ -25,16 +25,16 @@ try {
     // ese producto. Evita que el lector cargue una lista con varios resultados.
     $es_match_exacto = false;
     $stmtExact = $pdo->prepare("SELECT COUNT(*) FROM productos p
-                                WHERE p.cod_prod = CAST(? AS CHAR CHARACTER SET utf8mb4 COLLATE utf8mb4_spanish2_ci)
+                                WHERE p.cod_prod COLLATE utf8mb4_spanish2_ci = ?
                                 AND p.empresa_id = ?");
     $stmtExact->execute([$busqueda, $empresa_id]);
     $es_match_exacto = ((int)$stmtExact->fetchColumn() === 1);
 
     if ($es_match_exacto) {
-        $cond_cod = "p.cod_prod = CAST(? AS CHAR CHARACTER SET utf8mb4 COLLATE utf8mb4_spanish2_ci)";
+        $cond_cod = "p.cod_prod COLLATE utf8mb4_spanish2_ci = ?";
         $params_cod = [$busqueda];
     } else {
-        $cond_cod = "(p.cod_prod LIKE CAST(? AS CHAR CHARACTER SET utf8mb4 COLLATE utf8mb4_spanish2_ci) OR p.descripcion LIKE CAST(? AS CHAR CHARACTER SET utf8mb4 COLLATE utf8mb4_spanish2_ci))";
+        $cond_cod = "(p.cod_prod COLLATE utf8mb4_spanish2_ci LIKE ? OR p.descripcion COLLATE utf8mb4_spanish2_ci LIKE ?)";
         $params_cod = [$param_busqueda, $param_busqueda];
     }
 
