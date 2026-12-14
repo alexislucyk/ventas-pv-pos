@@ -90,7 +90,12 @@ $dsn = "mysql:host=$host;dbname=$db_name;charset=utf8mb4";
 $options = array(
     PDO::ATTR_ERRMODE            => PDO::ERRMODE_EXCEPTION,
     PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC,
-    PDO::ATTR_EMULATE_PREPARES   => false,
+    // ATTR_EMULATE_PREPARES => true evita el error 1267 (Illegal mix of collations)
+    // en MySQL 8: con emulación, PHP interpola los parámetros como literales usando
+    // collation_connection (utf8mb4_spanish2_ci del INIT_COMMAND) en vez de enviar
+    // los parámetros por separado con collation_server (utf8mb4_0900_ai_ci), lo que
+    // choca con las columnas utf8mb4_spanish2_ci (ej. productos.cod_prod).
+    PDO::ATTR_EMULATE_PREPARES   => true,
     PDO::MYSQL_ATTR_INIT_COMMAND => "SET NAMES utf8mb4 COLLATE utf8mb4_spanish2_ci, SESSION collation_connection = utf8mb4_spanish2_ci"
 );
 

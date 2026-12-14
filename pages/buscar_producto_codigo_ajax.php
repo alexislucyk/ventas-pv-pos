@@ -23,17 +23,28 @@ if ($codigo === '') {
 }
 
 try {
+    // Usar consultas directas con quote() para evitar conflicto de collation
+    // en MySQL 8: prepared statements nativos asignan collation_server
+    // (utf8mb4_0900_ai_ci) a los parámetros, chiquen con columnas
+    // utf8mb4_spanish2_ci (error 1267). Además, el JOIN cod_prod entre
+    // productos (utf8mb4_spanish2_ci) y stocks (utf8mb4_0900_ai_ci) requiere
+    // COLLATE explícito.
+    $pdo->exec("SET collation_connection = utf8mb4_spanish2_ci");
+
+    $codigo_quoted = $pdo->quote($codigo);  // 'valor' escapado y entre comillas
+    $emp_id = (int)$empresa_id;
+    $suc_id = (int)$sucursal_id;
+
     $sql = "SELECT p.cod_prod, p.descripcion, p.p_compra, p.p_venta, p.moneda, p.unidad_medida,
                    COALESCE(s.stock_actual, 0) AS stock
             FROM productos p
-            LEFT JOIN stocks s ON p.cod_prod = s.cod_prod
-                                AND s.empresa_id = ?
-                                AND s.sucursal_id = ?
-            WHERE p.cod_prod = ?
-              AND p.empresa_id = ?";
+            LEFT JOIN stocks s ON p.cod_prod = s.cod_prod COLLATE utf8mb4_spanish2_ci
+                                AND s.empresa_id = {$emp_id}
+                                AND s.sucursal_id = {$suc_id}
+            WHERE p.cod_prod = {$codigo_quoted}
+              AND p.empresa_id = {$emp_id}";
 
-    $stmt = $pdo->prepare($sql);
-    $stmt->execute([$empresa_id, $sucursal_id, $codigo, $empresa_id]);
+    $stmt = $pdo->query($sql);
     $producto = $stmt->fetch(PDO::FETCH_ASSOC);
 
     if (!$producto) {

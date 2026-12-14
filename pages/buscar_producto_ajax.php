@@ -20,51 +20,50 @@ $busqueda = trim($_GET['q']);
 $param_busqueda = '%' . $busqueda . '%';
 
 try {
-    // 3b. MATCH EXACTO POR CÓDIGO: si existe exactamente UN producto cuyo cod_prod
-    // coincide con la búsqueda (ej: escaneo de código de barras), devolvemos solo
-    // ese producto. Evita que el lector cargue una lista con varios resultados.
+    // Usar consultas directas con quote() en vez de prepared statements nativos.
+    // MySQL 8 asigna collation_server (utf8mb4_0900_ai_ci) a los parámetros de
+    // prepared statements, lo choca con columnas utf8mb4_spanish2_ci (error 1267).
+    // Los literales de SQL heredan collation_connection (utf8mb4_spanish2_ci),
+    // coincidiendo con las columnas y evitando el conflicto.
+    $pdo->exec("SET collation_connection = utf8mb4_spanish2_ci");
+
+    $q_quoted   = $pdo->quote($busqueda);           // 'valor' escapado y entre comillas
+    $q_param    = $pdo->quote($param_busqueda);     // '%valor%' escapado y entre comillas
+    $emp_id     = (int)$empresa_id;
+
+    // 3b. MATCH EXACTO POR CÓDIGO
     $es_match_exacto = false;
-    $stmtExact = $pdo->prepare("SELECT COUNT(*) FROM productos p
-                                WHERE p.cod_prod COLLATE utf8mb4_spanish2_ci = ?
-                                AND p.empresa_id = ?");
-    $stmtExact->execute([$busqueda, $empresa_id]);
+    $stmtExact = $pdo->query("SELECT COUNT(*) FROM productos p
+                              WHERE p.cod_prod = {$q_quoted}
+                              AND p.empresa_id = {$emp_id}");
     $es_match_exacto = ((int)$stmtExact->fetchColumn() === 1);
 
     if ($es_match_exacto) {
-        $cond_cod = "p.cod_prod COLLATE utf8mb4_spanish2_ci = ?";
-        $params_cod = [$busqueda];
+        $cond_cod = "p.cod_prod = {$q_quoted}";
     } else {
-        $cond_cod = "(p.cod_prod COLLATE utf8mb4_spanish2_ci LIKE ? OR p.descripcion COLLATE utf8mb4_spanish2_ci LIKE ?)";
-        $params_cod = [$param_busqueda, $param_busqueda];
+        $cond_cod = "(p.cod_prod LIKE {$q_param} OR p.descripcion LIKE {$q_param})";
     }
 
-    // 4. CONSULTA SQL CON SENTENCIA PREPARADA
-    // Importante: los stocks pueden tener empresa_id distinto al de sesión por migración;
-    // por eso el JOIN usa p.empresa_id (la del producto) como fallback para el stock.
+    // 4. CONSULTA SQL PRINCIPAL
     if ($sucursal_id == 0) {
-        // Central: sumar stock de TODAS las sucursales (sin filtrar por empresa en stocks,
-        // porque pueden tener empresa_id viejo por migración)
         $sql = "SELECT p.cod_prod, p.descripcion, p.p_compra, p.p_venta, p.moneda, p.rubro, p.unidad_medida, p.es_consignacion,
-                       COALESCE((SELECT SUM(s2.stock_actual) FROM stocks s2 WHERE s2.cod_prod = p.cod_prod), 0) AS stock 
+                       COALESCE((SELECT SUM(s2.stock_actual) FROM stocks s2 WHERE s2.cod_prod COLLATE utf8mb4_spanish2_ci = p.cod_prod), 0) AS stock 
                 FROM productos p 
-                WHERE $cond_cod
-                AND p.empresa_id = ?
+                WHERE {$cond_cod}
+                AND p.empresa_id = {$emp_id}
                 ORDER BY p.descripcion
                 LIMIT 50";
-        
-        $stmt = $pdo->prepare($sql);
-        $stmt->execute(array_merge($params_cod, [$empresa_id]));
+        $stmt = $pdo->query($sql);
     } else {
+        $suc_id = (int)$sucursal_id;
         $sql = "SELECT p.cod_prod, p.descripcion, p.p_compra, p.p_venta, p.moneda, p.rubro, p.unidad_medida, p.es_consignacion, COALESCE(s.stock_actual, 0) AS stock 
                 FROM productos p 
-                LEFT JOIN stocks s ON p.cod_prod = s.cod_prod AND s.sucursal_id = ?
-                WHERE $cond_cod
-                AND p.empresa_id = ?
+                LEFT JOIN stocks s ON p.cod_prod = s.cod_prod COLLATE utf8mb4_spanish2_ci AND s.sucursal_id = {$suc_id}
+                WHERE {$cond_cod}
+                AND p.empresa_id = {$emp_id}
                 ORDER BY p.descripcion
                 LIMIT 50";
-        
-        $stmt = $pdo->prepare($sql);
-        $stmt->execute(array_merge([$sucursal_id], $params_cod, [$empresa_id]));
+        $stmt = $pdo->query($sql);
     }
 
     $productos = $stmt->fetchAll(PDO::FETCH_ASSOC);
